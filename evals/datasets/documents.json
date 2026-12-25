@@ -1,0 +1,4 @@
+[
+  {"name":"rates.txt","text":"Fictional evaluation rates. A worker instance costs 12 USD per day. Three workers run for 30 days. A fixed support fee is 90 USD for the entire period. All numbers are fictional, not AWS prices."},
+  {"name":"retention.txt","text":"The fictional demo workspace retains application logs for seven days. Documents remain in S3 until explicitly deleted. The retrieval method is OpenSearch keyword search using BM25, not vector embeddings."}
+]

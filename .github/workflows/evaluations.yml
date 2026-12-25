@@ -1,0 +1,47 @@
+name: LLM evaluation contracts
+on:
+  push:
+  pull_request:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  offline-evaluations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      AUTH_ENABLED: 'false'
+      RAG_ENABLED: 'false'
+      TELEMETRY_ENABLED: 'false'
+      OPENAI_MODELS: ''
+      BEDROCK_MODELS: ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -e './services/gateway[dev]'
+      - run: python -m pytest services/gateway/tests/test_evaluations.py -q
+      - run: python -m evals.run --mode offline --report evals/reports/ci.json
+      - name: Summarize evaluation contracts
+        if: always()
+        run: |
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+          report = Path('evals/reports/ci.json')
+          if report.exists():
+              data = json.loads(report.read_text())
+              print('### Offline evaluation contracts (scripted; not real-model quality)')
+              for category, counts in data['summary'].items():
+                  print(f"- {category}: {counts['passed']}/{counts['total']} cases passed")
+          else:
+              print('Evaluation report unavailable; inspect the failed setup/test step.')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: offline-evaluation-report-${{ github.run_id }}
+          path: evals/reports/ci.json
+          retention-days: 14
+          if-no-files-found: ignore

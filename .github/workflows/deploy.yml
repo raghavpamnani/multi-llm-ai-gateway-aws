@@ -13,9 +13,11 @@ jobs:
     uses: ./.github/workflows/test.yml
   infrastructure:
     uses: ./.github/workflows/infrastructure.yml
+  evaluations:
+    uses: ./.github/workflows/evaluations.yml
   release:
     if: github.ref == 'refs/heads/main' && vars.CD_ENABLED == 'true'
-    needs: [tests, infrastructure]
+    needs: [tests, infrastructure, evaluations]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: production

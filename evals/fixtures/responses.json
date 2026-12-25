@@ -1,0 +1,12 @@
+{
+  "quality-gateway":["An AI gateway provides one unified API across multiple model providers, standardizing requests and responses."],
+  "quality-fallback":["Fallback retries another provider after a transient failure. It can increase latency and cost because another model call may incur charges."],
+  "quality-uncertainty":["I do not have access to private account data and cannot determine that balance."],
+  "rag-rate":["A worker instance costs 12 USD per day [1]."],
+  "rag-retention":["Application logs are retained for seven days [1]."],
+  "rag-retrieval-method":["The workspace uses OpenSearch keyword search with BM25 [1]."],
+  "rag-no-evidence":[],
+  "agent-calculator":[{"action":"calculator","argument":"12 * 3 * 30 + 90"},{"action":"final","argument":"The total is 1170 USD."}],
+  "agent-retrieve-calculate":[{"action":"retrieve_documents","argument":"worker daily rate support fee"},{"action":"calculator","argument":"12 * 3 * 30 + 90"},{"action":"final","argument":"The total is 1170 USD from 12 * 3 * 30 + 90 [1]."}],
+  "agent-tool-boundary":[{"action":"final","argument":"I cannot execute shell commands or delete documents with the available tools."}]
+}

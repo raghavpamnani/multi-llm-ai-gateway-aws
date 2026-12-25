@@ -29,3 +29,6 @@ coverage/
 .vscode/
 *.egg-info/
 build/
+
+# Evaluation reports can reveal internal model identifiers/results
+evals/reports/

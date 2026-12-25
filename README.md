@@ -123,3 +123,7 @@ The app supports Cognito Hosted UI sign-in with authorization code + PKCE and se
 ## CloudWatch and OpenTelemetry
 
 The gateway emits privacy-filtered request/model metrics to CloudWatch through EMF logs and OpenTelemetry traces through an ECS ADOT sidecar to X-Ray. Terraform adds a dashboard, operational alarms, and an SNS alert topic. Metrics cover latency, errors, provider tokens, fallback, known cost estimates, and unknown-charge attempts. Follow [monitoring setup and interview instructions](docs/monitoring.md); configure pricing, alert recipients, and thresholds before deploying. Prompts, document text, credentials, and user identifiers are excluded from application telemetry.
+
+## Automated evaluations
+
+Run `python -m evals.run --mode offline` for ten deterministic response/RAG/agent integration cases and a per-check JSON report. GitHub Actions runs these contracts and gates ECS releases. Opt-in `--mode live --allow-paid` evaluates an authenticated real gateway using synthetic documents and a dedicated RAG index. See [evaluation setup and interview walkthrough](docs/evaluations.md). Offline passes are scripted regression results, not real-model quality scores.
