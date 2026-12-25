@@ -1,40 +1,59 @@
-# Multi-LLM AI Gateway on AWS
+# Unified AI Model Gateway on AWS
 
-A production-oriented portfolio platform for accessing multiple language models through one API. This repository includes a React + TypeScript chat interface, a runnable mock-backed FastAPI gateway, tests, and an architecture plan. OpenAI and Bedrock text adapters are implemented and opt-in; AWS deployment is planned.
+**One interface for model access, comparison, document answers, and bounded agents.**
 
-## Planned capabilities
+A portfolio implementation of an AI gateway built with React, FastAPI, OpenAI, Amazon Bedrock, and LangGraph, with Terraform deployment to ECS Fargate. It demonstrates application development alongside cloud delivery, identity, observability, and evaluation.
 
-- Unified chat API with provider adapters and normalized usage reporting.
-- React chat interface (implemented) and model comparison (planned).
-- Policy-based routing, explicit fallback, request budgets, and cost estimates.
-- Tenant-isolated retrieval and bounded agent workflows.
-- Terraform-managed AWS infrastructure, CI checks, and operational telemetry.
+[Quick start](#run-locally-without-api-keys) · [Architecture](docs/architecture.md) · [Interview demo](docs/interview-demo.md) · [Interview Q&A](docs/interview-questions.md) · [AWS deployment](docs/deployment.md)
 
-## Repository layout
+![Actual local chat interface using Mock Echo](docs/screenshots/chat-desktop.png)
 
-```text
-apps/web/                  React + TypeScript interface
-services/gateway/          Python + FastAPI gateway
-packages/contracts/        Shared API contracts and examples
-infra/terraform/           AWS infrastructure modules and environments
-evals/                     Evaluation datasets and scoring harness
-docs/                      Architecture, decisions, and roadmap
-.github/workflows/         API and frontend CI checks
+*Actual local screenshot: Mock Echo demonstrates the request flow without real inference. Document/agent setup and mobile screenshots are in the [gallery](docs/screenshots/README.md). No screenshots claim live AWS deployment or paid-provider access.*
+
+## What the project demonstrates
+
+| Capability | Implementation |
+| --- | --- |
+| Unified model access | Validated `/v1/chat` contract; OpenAI Responses and Bedrock Converse adapters; mock default |
+| Model comparison | Concurrent requests with shared input, independent errors, latency, token usage and estimates |
+| Policy routing | Configured preference or lowest estimated cost; explicit, bounded cross-provider fallback |
+| Cost accounting | Per-attempt known estimates and unknown charges; process counters and persistent CloudWatch metrics |
+| Document RAG | S3 originals, overlapping chunks in OpenSearch Serverless SEARCH, BM25 retrieval, inspectable citations |
+| Agentic workflow | LangGraph model/tool loop with document retrieval and arithmetic; four-tool/five-model-call limit |
+| Authentication | Cognito code + PKCE sign-in, server-side JWT verification, administrator-only shared resources |
+| Delivery | Docker, ECR, ECS Fargate, HTTPS ALB, Terraform and GitHub Actions OIDC releases |
+| Monitoring | CloudWatch EMF metrics/dashboard/alarms, SNS and OpenTelemetry → ADOT → X-Ray tracing |
+| Evaluations | Ten sample response/RAG/agent cases, transparent graders, offline CI gate and opt-in live runner |
+
+**Scope:** this is a production-oriented portfolio, not a claim of production readiness. Live provider/account access and AWS rollout require your own setup. Document storage is shared between administrators; tenant isolation, hard budgets, rate limiting, streaming, vector retrieval, persistent billing and SageMaker adapters are not implemented. See [current status and next steps](docs/roadmap.md).
+
+## Architecture at a glance
+
+```mermaid
+flowchart LR
+    Browser[React + TypeScript] -->|HTTPS / Bearer token| ALB[Application Load Balancer]
+    Browser <-->|Code + PKCE| Cognito[Amazon Cognito]
+    ALB --> API[FastAPI on ECS Fargate]
+    API --> Router[Routing + accounting]
+    Router --> OpenAI[OpenAI Responses]
+    Router --> Bedrock[Amazon Bedrock Converse]
+    API --> RAG[Document retrieval]
+    RAG --> S3[Amazon S3 originals]
+    RAG --> Search[OpenSearch BM25 index]
+    API --> Agent[LangGraph tool loop]
+    Agent --> RAG
+    Agent --> Calculator[Bounded arithmetic]
+    Agent --> Router
+    API --> CW[CloudWatch metrics / logs]
+    API --> ADOT[OpenTelemetry + ADOT]
+    ADOT --> XRay[AWS X-Ray]
 ```
 
-Start with [architecture](docs/architecture.md) and the [delivery roadmap](docs/roadmap.md).
+The [architecture guide](docs/architecture.md) includes deployment, authentication, RAG/agent, and release diagrams, plus concrete design tradeoffs.
 
-## Credential hygiene
+## Run locally without API keys
 
-Use `.env.example` as a template for local configuration. Keep real keys in ignored local files or AWS Secrets Manager. Use short-lived AWS identities and GitHub OIDC for deployment. Never commit Terraform state, customer prompts, private documents, credentials, or company information. Ignore rules are only a safeguard: inspect staged changes and enable repository secret scanning before publishing.
-
-## Development status
-
-The mock API supports model discovery, validated chat requests, health checks, and OpenAPI documentation. No cloud resources or paid model calls are used. The project is not production-ready.
-
-## Run the mock gateway locally
-
-Requires Python 3.11 or newer. From the repository root:
+Requires **Python 3.11+**, **Node.js 22.22.2+**, and npm. From the repository root:
 
 ```bash
 python3 -m venv .venv
@@ -43,28 +62,7 @@ python -m pip install -e './services/gateway[dev]'
 python -m uvicorn gateway.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Open [interactive API docs](http://127.0.0.1:8000/docs). No AWS account, API keys, or `.env` file is needed. The default is mock-only. Enable paid providers with the [live provider setup guide](docs/live-providers.md).
-
-```bash
-curl http://127.0.0.1:8000/v1/models
-curl http://127.0.0.1:8000/v1/chat \
-  -H 'Content-Type: application/json' \
-  -d '{"model":"mock-echo","messages":[{"role":"user","content":"Explain an AI gateway"}],"max_output_tokens":256}'
-```
-
-The response includes a unique request ID, mock model identity, echoed text, finish reason, usage, and zero estimated cost. Usage is measured in whitespace-separated units for demo purposes, not real tokenizer counts. Output is deterministic except for the request ID. Unknown models return HTTP 404; invalid requests return HTTP 422. Streaming is not supported.
-
-Run tests in a separate terminal with the virtual environment activated:
-
-```bash
-python -m pytest services/gateway/tests -q
-```
-
-For an interview demo, show model discovery, a chat request, output truncation with `max_output_tokens: 3`, and validation errors in `/docs`. Explain the `Provider` interface as the extension point for Bedrock and direct providers. Authentication, rate limiting, real inference, and AWS deployment remain future milestones; bind this unauthenticated demo to localhost.
-
-## Run the chat interface
-
-Use Node.js 22.22.2 or newer and npm. Keep the FastAPI server running on port 8000 using the instructions above, then open another terminal:
+In another terminal:
 
 ```bash
 cd apps/web
@@ -72,58 +70,74 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite (normally `http://127.0.0.1:5173`). The development server proxies `/v1` requests to `http://127.0.0.1:8000`, so browser credentials and CORS configuration are unnecessary. If that port is occupied, use the URL Vite prints.
-
-The playground discovers available models, sends conversation history, shows the latest usage and latency, and lets you adjust the maximum output or start a new chat. Failed requests preserve your draft. Chat history stays in browser memory and resets on refresh.
-
-**Default model:** `mock-echo` (no real inference). The OpenAI Responses and Bedrock Converse adapters are implemented. See [live provider setup](docs/live-providers.md) to configure API keys, IAM access, regions, and model IDs. No live models are enabled until you configure them.
-
-Frontend checks:
+Open the URL Vite prints, normally **http://127.0.0.1:5173**. With no environment configuration, the app uses `mock-echo`, authentication is off, and no AWS/model calls occur. Keep this mode on localhost. The development proxy forwards `/v1` and `/auth` to FastAPI. Local API docs: **http://127.0.0.1:8000/docs** (disabled when auth is enabled).
 
 ```bash
+curl http://127.0.0.1:8000/v1/models
+curl http://127.0.0.1:8000/v1/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"mock-echo","messages":[{"role":"user","content":"Explain an AI gateway"}]}'
+```
+
+Mock usage counts whitespace units, not real tokens. To load configuration explicitly, copy `.env.example` to ignored `.env`, edit locally, then start Uvicorn with `--env-file .env`. Never put provider secrets in frontend `VITE_` variables.
+
+## Enable the full demo
+
+| Step | Guide | Prerequisites |
+| --- | --- | --- |
+| Real responses and comparison | [OpenAI / Bedrock](docs/live-providers.md) | OpenAI API billing/key or AWS credentials, model access and Region |
+| Routing and fallback | [Routing / costs](docs/routing-and-costs.md) | Enabled live model IDs and current token-price configuration |
+| Document questions | [RAG setup](docs/rag-setup.md) | Private S3 bucket, OpenSearch Serverless SEARCH collection/index and policies |
+| Multi-step tools | [LangGraph demo](docs/agent-demo.md) | Live model; RAG optional for calculator-only tasks |
+| AWS hosting and cleanup | [Docker / Terraform](docs/deployment.md) | VPC/subnets/egress, ACM certificate, hostname and AWS permissions |
+| Automated releases | [GitHub OIDC CI/CD](docs/cicd.md) | Existing ECS/ECR, AWS trust role, protected GitHub environment |
+| Sign-in and roles | [Cognito](docs/authentication.md) | Required Terraform `app_url`, created users and optional `admins` membership |
+| Dashboards and alerts | [Monitoring](docs/monitoring.md) | Terraform apply, new ECS release, confirmed SNS recipient |
+| Quality checks | [Evaluations](docs/evaluations.md) | Offline: no keys; live: dedicated authenticated evaluation environment |
+
+OpenAI models use `openai/<model-id>`; Bedrock models/profiles use `bedrock/<id>`. Compatibility, availability, access and pricing vary. Direct Anthropic, GPT-OSS hosting and SageMaker endpoint adapters are not assumed or implemented. Bedrock supports only the compatible text models you explicitly configure.
+
+## Validate the project
+
+```bash
+# Activated Python environment, repository root
+python -m pytest services/gateway/tests -q
+python -m evals.run --mode offline
+
+# Frontend
 cd apps/web
 npm test
 npm run build
 ```
 
-The production build is written to `apps/web/dist`. Deploying it requires a same-origin reverse proxy for `/v1` to the gateway; `vite preview` alone does not configure that API connection. The local Vite development server is the supported interview demo setup for this milestone.
+Terraform checks: `terraform -chdir=infra/terraform init -backend=false`, then `terraform -chdir=infra/terraform validate`; repeat for `registry` and `oidc`. These checks do not create AWS resources. Docker build/smoke checks run in CI; Docker was unavailable in the authoring environment.
 
-## Compare models side by side
+Offline evaluation passes demonstrate scripted integration contracts, not real-model quality. Live evaluation requires `--allow-paid`, a Cognito admin access token and an isolated RAG corpus. Reports distinguish modes and never include raw responses or credentials. The [Actions tab](https://github.com/raghavpamnani/multi-llm-ai-gateway-aws/actions) shows actual CI outcomes; no uptime, benchmark, or deployment claims are inferred from the source code.
 
-Open **Compare models** in the playground. Configure at least two models using the [live provider guide](docs/live-providers.md); the selectors default to OpenAI and Bedrock when both are enabled. Choose two different models, enter one shared prompt, set an output budget, and click **Compare models**.
+## Repository map
 
-Both requests run concurrently through `/v1/chat` using identical prompt text and output limits, with no previous chat history. Each card independently shows its response or error, browser-observed latency, input/output/total usage, finish reason, request ID, and cost estimate when available. One failed request does not discard the other result. Running again sends two new requests and can incur two new charges.
+```text
+apps/web/                   React chat, comparison, documents, agent and sign-in UI
+services/gateway/            FastAPI contracts, adapters, routing, RAG, agents and telemetry
+infra/terraform/             ECS/Cognito/monitoring service root
+infra/terraform/registry/    ECR bootstrap root
+infra/terraform/oidc/        GitHub deployment-role root
+evals/                      Synthetic datasets, fixture responses, graders and runner
+scripts/                    ECS task-definition renderer
+examples/                   Fictional interview document
+.github/workflows/          Tests, infrastructure, evaluations and gated release
+docs/                       Architecture, screenshots, setup, demos and interview Q&A
+```
 
-Latency includes browser, network, gateway, and inference time; it is not a controlled benchmark. Token counts use each provider's tokenizer and may include reasoning; mock whitespace units are explicitly labeled. Equal output limits do not guarantee equal response lengths. Live cost remains **Not estimated** until pricing is configured. Results stay in browser memory. Automated comparison tests use simulated provider responses, without paid calls.
+## Security and operational boundaries
 
-## Routing, fallback, and cost tracking
+- Provider credentials stay on the server; ECS uses Secrets Manager and task roles. GitHub deploys with OIDC, without long-lived AWS keys.
+- Cognito validates access tokens server-side. Shared RAG, agents and global usage require `admins`; ordinary users can chat/compare. Issued tokens can remain valid until expiry after logout or role changes.
+- Fallback can send the prompt to another provider and incur another charge. It is opt-in and never substitutes a mock response for live inference.
+- Telemetry excludes prompts, completions, document content, credentials and user IDs. Cost estimates are incomplete when usage/pricing is unknown and are not spending caps.
+- AWS resources and live calls cost money. Review plans, retain protected state, and follow [cleanup instructions](docs/deployment.md#costs-and-cleanup).
+- Do not commit credentials, Terraform state, private reports, or company documents. Review staged changes and enable repository secret scanning where available.
 
-Select **Auto · intelligent routing** in Chat to use configured preference or lowest estimated cost. Opt into **Allow cross-provider fallback** to permit one alternate-provider attempt on transient failures. Configure current per-model token rates in `MODEL_PRICING_JSON`; inspect the decision, per-attempt costs, and **Refresh cost tracking** totals in the UI. See the [routing and cost demo guide](docs/routing-and-costs.md) for configuration, API examples, and accounting limitations. Aggregates are process-local and reset on restart; this milestone does not enforce spending budgets.
+## Present it in an interview
 
-## Ask questions about documents (RAG)
-
-The **Documents** view uploads UTF-8 `.txt`/`.md` files to S3, indexes overlapping chunks in OpenSearch Serverless, and generates answers with numbered citations and inspectable source excerpts. This milestone uses keyword retrieval (BM25), not vector embeddings. Configure a private bucket, a Serverless **SEARCH** collection, IAM/data access policies, and a live model using the [RAG AWS setup guide](docs/rag-setup.md). RAG is disabled by default; no cloud resources are provisioned automatically. This local demo uses one shared document workspace and has no tenant isolation yet.
-
-## Multi-step agents with LangGraph
-
-The **Agent** tab lets a live model choose document retrieval, bounded arithmetic, and final-answer actions in a LangGraph loop. It displays tool results, source excerpts, call counts, and known cost estimates. Runs allow at most four tool calls and five model calls. Follow the [interview demo guide](docs/agent-demo.md) and upload the included fictional rates document for a retrieval-and-calculation walkthrough.
-
-## Docker and AWS ECS Fargate
-
-The root Dockerfile packages React and FastAPI into one non-root container. Terraform creates an ECR repository (separate bootstrap root), then ECS Fargate behind an HTTPS ALB with restricted ingress, task IAM roles, Secrets Manager injection, and CloudWatch logs. It uses your existing VPC/subnets, certificate, and outbound connectivity. Follow [deployment and cleanup instructions](docs/deployment.md). No AWS resources are created until you review and apply Terraform.
-
-## GitHub Actions CI/CD
-
-The **Release to ECS** workflow gates deployment on tests, container smoke checks, and Terraform validation. With `CD_ENABLED=true` and a protected `production` environment, it assumes an AWS role through OIDC, pushes an immutable ECR image, deploys its digest to ECS, verifies the rollout, and attempts rollback on failure. Follow the [GitHub and AWS setup guide](docs/cicd.md). No long-lived AWS keys belong in GitHub; deployment is disabled until configured.
-
-## Cognito authentication
-
-The app supports Cognito Hosted UI sign-in with authorization code + PKCE and server-side access-token verification. ECS Terraform enables authentication and provisions the pool/client/domain/scope; set the required `app_url` and create users through Cognito. Chat/comparison are available to signed-in users; shared RAG, agents, and global metrics require the `admins` group. Follow [authentication setup and interview instructions](docs/authentication.md). Local mock development remains unauthenticated unless explicitly enabled.
-
-## CloudWatch and OpenTelemetry
-
-The gateway emits privacy-filtered request/model metrics to CloudWatch through EMF logs and OpenTelemetry traces through an ECS ADOT sidecar to X-Ray. Terraform adds a dashboard, operational alarms, and an SNS alert topic. Metrics cover latency, errors, provider tokens, fallback, known cost estimates, and unknown-charge attempts. Follow [monitoring setup and interview instructions](docs/monitoring.md); configure pricing, alert recipients, and thresholds before deploying. Prompts, document text, credentials, and user identifiers are excluded from application telemetry.
-
-## Automated evaluations
-
-Run `python -m evals.run --mode offline` for ten deterministic response/RAG/agent integration cases and a per-check JSON report. GitHub Actions runs these contracts and gates ECS releases. Opt-in `--mode live --allow-paid` evaluates an authenticated real gateway using synthetic documents and a dedicated RAG index. See [evaluation setup and interview walkthrough](docs/evaluations.md). Offline passes are scripted regression results, not real-model quality scores.
+Use the [step-by-step walkthrough](docs/interview-demo.md) for a five-minute local demonstration or a longer configured AWS demonstration. Prepare with the [question bank](docs/interview-questions.md). Show actual behavior and discuss tradeoffs: provider abstraction, bounded failure recovery, citation limits, tool authorization, OIDC trust, and observability without prompt logging.
