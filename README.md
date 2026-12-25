@@ -99,3 +99,7 @@ Latency includes browser, network, gateway, and inference time; it is not a cont
 ## Routing, fallback, and cost tracking
 
 Select **Auto · intelligent routing** in Chat to use configured preference or lowest estimated cost. Opt into **Allow cross-provider fallback** to permit one alternate-provider attempt on transient failures. Configure current per-model token rates in `MODEL_PRICING_JSON`; inspect the decision, per-attempt costs, and **Refresh cost tracking** totals in the UI. See the [routing and cost demo guide](docs/routing-and-costs.md) for configuration, API examples, and accounting limitations. Aggregates are process-local and reset on restart; this milestone does not enforce spending budgets.
+
+## Ask questions about documents (RAG)
+
+The **Documents** view uploads UTF-8 `.txt`/`.md` files to S3, indexes overlapping chunks in OpenSearch Serverless, and generates answers with numbered citations and inspectable source excerpts. This milestone uses keyword retrieval (BM25), not vector embeddings. Configure a private bucket, a Serverless **SEARCH** collection, IAM/data access policies, and a live model using the [RAG AWS setup guide](docs/rag-setup.md). RAG is disabled by default; no cloud resources are provisioned automatically. This local demo uses one shared document workspace and has no tenant isolation yet.

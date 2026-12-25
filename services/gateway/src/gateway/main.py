@@ -79,12 +79,15 @@ class MockProvider:
         )
 
 
-def create_app(provider: Provider | None = None) -> FastAPI:
+def create_app(provider: Provider | None = None, rag_store=None) -> FastAPI:
     from .providers import configured_registry
     from .routing import Router
     adapter = Router(provider if provider is not None else configured_registry())
     app = FastAPI(title="Multi-LLM AI Gateway", version="0.1.0",
                   description="Unified text API. Live providers require explicit server configuration.")
+
+    from .rag import routes, configured_store
+    app.include_router(routes(adapter, rag_store if rag_store is not None else configured_store()))
 
     @app.get("/health/live")
     def live() -> dict[str, str]:

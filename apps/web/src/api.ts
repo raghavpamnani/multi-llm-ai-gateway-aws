@@ -12,6 +12,7 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
   const response = await fetch(path, { ...options, signal: AbortSignal.timeout(60000) });
   if (!response.ok) {
     const body = await response.json().catch(() => null);
+    if (typeof body?.detail === 'string') throw new Error(body.detail);
     if (body?.detail?.code === 'routing_failed') {
       throw new Error(`Routing failed: ${body.detail.attempts.map((a: {model: string; error_code: string}) => `${a.model}: ${a.error_code}`).join('; ')}. Usage and charges may be unknown.`);
     }
