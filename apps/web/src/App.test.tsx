@@ -49,3 +49,18 @@ test('live provider is labeled and unknown pricing is not shown as free', async 
   await screen.findByText('Actual reply');
   expect(screen.getByText('Not estimated')).toBeInTheDocument();
 });
+test('auto routing sends policy and fallback opt-in and displays decisions', async () => {
+  const fetch = vi.spyOn(globalThis,'fetch').mockResolvedValueOnce(new Response(JSON.stringify([{id:'openai/a',provider:'openai',description:'a'},{id:'bedrock/b',provider:'bedrock',description:'b'}])))
+    .mockResolvedValueOnce(new Response(JSON.stringify({request_id:'routed',model:'bedrock/b',provider:'bedrock',message:{role:'assistant',content:'Routed answer'},finish_reason:'stop',estimated_cost_usd:.0001,usage:{input_tokens:5,output_tokens:2,total_tokens:7,measurement:'provider_tokens'},routing:{policy:'lowest_cost',selected_model:'bedrock/b',fallback_used:true,known_estimated_cost_usd:.0001,cost_complete:false,attempts:[{model:'openai/a',status:'error',latency_ms:10,error_code:'provider_timeout',estimated_cost_usd:null},{model:'bedrock/b',status:'success',latency_ms:20,error_code:null,estimated_cost_usd:.0001}]}})));
+  render(<App/>);
+  await screen.findByRole('option',{name:'openai/a'});
+  fireEvent.change(screen.getByLabelText('Model'),{target:{value:'auto'}});
+  fireEvent.change(screen.getByLabelText('Routing policy (Auto)'),{target:{value:'lowest_cost'}});
+  fireEvent.click(screen.getByLabelText('Allow cross-provider fallback'));
+  fireEvent.change(screen.getByLabelText('Your message'),{target:{value:'hello'}});
+  fireEvent.click(screen.getByRole('button',{name:'Send message ↑'}));
+  await screen.findByText('Routed answer');
+  expect(JSON.parse(fetch.mock.calls[1][1]!.body as string)).toMatchObject({model:'auto',routing_policy:'lowest_cost',allow_fallback:true});
+  expect(screen.getByText(/Fallback used/)).toBeInTheDocument();
+  expect(screen.getByText(/incomplete; other charges may apply/)).toBeInTheDocument();
+});

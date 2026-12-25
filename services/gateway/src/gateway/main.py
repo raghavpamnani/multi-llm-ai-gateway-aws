@@ -15,6 +15,8 @@ class Message(BaseModel):
 class ChatRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     model: str = "mock-echo"
+    routing_policy: Literal["balanced", "lowest_cost"] = "balanced"
+    allow_fallback: bool = False
     messages: list[Message] = Field(min_length=1, max_length=100)
     max_output_tokens: int = Field(default=256, ge=1, le=4096)
 
@@ -50,6 +52,7 @@ class ChatResponse(BaseModel):
     finish_reason: Literal["stop", "length"]
     usage: Usage
     estimated_cost_usd: float | None = 0.0
+    routing: dict | None = None
 
 
 class Provider(Protocol):
@@ -78,7 +81,8 @@ class MockProvider:
 
 def create_app(provider: Provider | None = None) -> FastAPI:
     from .providers import configured_registry
-    adapter = provider if provider is not None else configured_registry()
+    from .routing import Router
+    adapter = Router(provider if provider is not None else configured_registry())
     app = FastAPI(title="Multi-LLM AI Gateway", version="0.1.0",
                   description="Unified text API. Live providers require explicit server configuration.")
 
@@ -93,6 +97,10 @@ def create_app(provider: Provider | None = None) -> FastAPI:
     @app.get("/v1/models", response_model=list[ModelInfo])
     def models():
         return adapter.models()
+
+    @app.get("/v1/metrics")
+    def metrics():
+        return adapter.metrics()
 
     @app.post("/v1/chat", response_model=ChatResponse)
     def chat(request: ChatRequest):

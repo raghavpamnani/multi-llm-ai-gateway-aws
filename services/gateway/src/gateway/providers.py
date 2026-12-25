@@ -13,7 +13,9 @@ def failure(code: str, status: int = 502):
 def response(request, provider, text, inputs, outputs, reason):
     from .main import ChatResponse, Message, Usage
     if not text.strip():
-        raise failure("empty_provider_response")
+        error = failure("empty_provider_response")
+        error.detail["usage"] = Usage(input_tokens=inputs, output_tokens=outputs, total_tokens=inputs + outputs, measurement="provider_tokens").model_dump()
+        raise error
     return ChatResponse(request_id=str(uuid4()), provider=provider, model=request.model,
         message=Message(role="assistant", content=text), finish_reason=reason,
         usage=Usage(input_tokens=inputs, output_tokens=outputs, total_tokens=inputs + outputs,
@@ -44,8 +46,8 @@ class OpenAIProvider:
             raise failure("provider_rate_limited", 429) from None
         except AuthenticationError:
             raise failure("provider_authentication", 502) from None
-        except APIError:
-            raise failure("provider_error") from None
+        except APIError as exc:
+            raise failure("provider_unavailable" if getattr(exc, "status_code", 0) in {500, 502, 503, 504} else "provider_error") from None
         if result.status not in {"completed", "incomplete"} or result.usage is None:
             raise failure("unsupported_provider_response")
         reason = "stop"
@@ -83,6 +85,8 @@ class BedrockProvider:
             raise failure("provider_timeout", 504) from None
         except ClientError as exc:
             code = exc.response.get("Error", {}).get("Code")
+            if code in {"ServiceUnavailableException", "InternalServerException", "ModelNotReadyException"}:
+                raise failure("provider_unavailable", 503) from None
             raise failure("provider_rate_limited" if code == "ThrottlingException" else "provider_error",
                           429 if code == "ThrottlingException" else 502) from None
         except BotoCoreError:

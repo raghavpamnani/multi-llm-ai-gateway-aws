@@ -23,6 +23,9 @@ def test_discover_and_chat(client):
     second = client.post("/v1/chat", json=payload).json()
     assert first.json()["request_id"] != second.pop("request_id")
     body.pop("request_id")
+    for response in (body, second):
+        assert response["routing"]["selected_model"] == "mock-echo"
+        assert response["routing"]["attempts"][0].pop("latency_ms") >= 0
     assert body == second
 
 
