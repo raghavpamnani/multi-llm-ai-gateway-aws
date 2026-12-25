@@ -119,3 +119,7 @@ The **Release to ECS** workflow gates deployment on tests, container smoke check
 ## Cognito authentication
 
 The app supports Cognito Hosted UI sign-in with authorization code + PKCE and server-side access-token verification. ECS Terraform enables authentication and provisions the pool/client/domain/scope; set the required `app_url` and create users through Cognito. Chat/comparison are available to signed-in users; shared RAG, agents, and global metrics require the `admins` group. Follow [authentication setup and interview instructions](docs/authentication.md). Local mock development remains unauthenticated unless explicitly enabled.
+
+## CloudWatch and OpenTelemetry
+
+The gateway emits privacy-filtered request/model metrics to CloudWatch through EMF logs and OpenTelemetry traces through an ECS ADOT sidecar to X-Ray. Terraform adds a dashboard, operational alarms, and an SNS alert topic. Metrics cover latency, errors, provider tokens, fallback, known cost estimates, and unknown-charge attempts. Follow [monitoring setup and interview instructions](docs/monitoring.md); configure pricing, alert recipients, and thresholds before deploying. Prompts, document text, credentials, and user identifiers are excluded from application telemetry.

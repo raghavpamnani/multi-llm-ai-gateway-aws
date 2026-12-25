@@ -13,3 +13,9 @@ environment = {}
 # bedrock_resource_arns = ["arn:aws:bedrock:us-east-1::foundation-model/YOUR_MODEL"]
 
 app_url = "https://ai.example.com" # certificate-covered HTTPS origin, no trailing slash
+# Optional alert delivery (confirm the SNS subscription email after apply).
+# alert_email = "you@example.com"
+# request_latency_alarm_ms = 5000
+# hourly_cost_alarm_usd = 1
+# hourly_token_alarm = 100000
+# trace_sample_rate = 0.1

@@ -84,15 +84,25 @@ def create_app(provider: Provider | None = None, rag_store=None, auth=None) -> F
     auth = auth if auth is not None else Cognito()
     from .providers import configured_registry
     from .routing import Router
-    adapter = Router(provider if provider is not None else configured_registry())
-    app = FastAPI(title="Multi-LLM AI Gateway", version="0.1.0",
+    from .telemetry import Telemetry, install as install_telemetry
+    from contextlib import asynccontextmanager
+    telemetry = Telemetry()
+    @asynccontextmanager
+    async def lifespan(app):
+        yield
+        telemetry.shutdown()
+    adapter = Router(provider if provider is not None else configured_registry(), telemetry=telemetry)
+    app = FastAPI(lifespan=lifespan, title="Multi-LLM AI Gateway", version="0.1.0",
                   description="Unified text API. Live providers require explicit server configuration.",
                   docs_url=None if auth.enabled else "/docs", redoc_url=None if auth.enabled else "/redoc",
                   openapi_url=None if auth.enabled else "/openapi.json")
     install(app, auth)
+    install_telemetry(app, telemetry)
 
     from .rag import routes, configured_store
     store = rag_store if rag_store is not None else configured_store()
+    from .telemetry import ObservedStore
+    store = ObservedStore(store, telemetry) if store is not None else None
     app.include_router(routes(adapter, store))
     from .agent import routes as agent_routes
     app.include_router(agent_routes(adapter, store))

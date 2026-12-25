@@ -9,7 +9,9 @@ from fastapi import HTTPException
 
 
 class Router:
-    def __init__(self, registry, prices=None, order=None):
+    def __init__(self, registry, prices=None, order=None, telemetry=None):
+        from .telemetry import Telemetry
+        self.telemetry = telemetry if telemetry is not None else Telemetry(enabled=False)
         self.registry = registry
         self.prices = prices if prices is not None else json.loads(os.getenv('MODEL_PRICING_JSON', '{}'))
         for model, rates in self.prices.items():
@@ -61,19 +63,25 @@ class Router:
         attempts = []
         with self.lock:
             self.totals['requests'] += 1
-        for model in candidates:
+        for attempt_index, model in enumerate(candidates):
             start = perf_counter()
             result = None
             error = None
-            try:
-                result = self.registry.chat(request.model_copy(update={'model': model}))
-            except HTTPException as exc:
-                error = exc
-            latency = round((perf_counter() - start) * 1000)
-            from .main import Usage
-            reported = error.detail.get("usage") if error and isinstance(error.detail, dict) else None
-            usage = result.usage if result else Usage.model_validate(reported) if reported else None
-            cost = self.estimate(model, usage.input_tokens, usage.output_tokens) if usage else None
+            provider = next((m.provider for m in self.models() if m.id == model), 'unknown')
+            with self.telemetry.span('model.attempt', {'gateway.provider':provider, 'gateway.fallback':attempt_index>0}):
+                try:
+                    result = self.registry.chat(request.model_copy(update={'model': model}))
+                except HTTPException as exc:
+                    error = exc
+                except Exception:
+                    self.telemetry.attempt(provider,round((perf_counter()-start)*1000),None,None,True,attempt_index>0)
+                    raise
+                latency = round((perf_counter() - start) * 1000)
+                from .main import Usage
+                reported = error.detail.get("usage") if error and isinstance(error.detail, dict) else None
+                usage = result.usage if result else Usage.model_validate(reported) if reported else None
+                cost = self.estimate(model, usage.input_tokens, usage.output_tokens) if usage else None
+                self.telemetry.attempt(provider,latency,usage,cost,error is not None,attempt_index>0)
             attempt = dict(model=model, status='success' if result else 'error', latency_ms=latency,
                            usage=usage.model_dump() if usage else None, estimated_cost_usd=cost,
                            error_code=error.detail.get('code', 'provider_error') if error and isinstance(error.detail, dict) else None)

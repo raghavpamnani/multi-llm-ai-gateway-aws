@@ -114,10 +114,15 @@ resource "aws_ecs_task_definition" "app" {
   container_definitions = jsonencode([{
     name             = "gateway", image = var.image_uri, essential = true, user = "10001", readonlyRootFilesystem = true,
     portMappings     = [{ containerPort = 8000, protocol = "tcp" }],
-    environment      = [for k, v in merge(var.environment, { AWS_REGION = var.region, WEB_DIST = "/app/web", AUTH_ENABLED = "true", COGNITO_ISSUER = "https://${aws_cognito_user_pool.app.endpoint}", COGNITO_CLIENT_ID = aws_cognito_user_pool_client.web.id, COGNITO_DOMAIN = "https://${aws_cognito_user_pool_domain.app.domain}.auth.${var.region}.amazoncognito.com", COGNITO_SCOPE = "gateway/access" }) : { name = k, value = v }],
+    environment      = [for k, v in merge(var.environment, { AWS_REGION = var.region, WEB_DIST = "/app/web", AUTH_ENABLED = "true", COGNITO_ISSUER = "https://${aws_cognito_user_pool.app.endpoint}", COGNITO_CLIENT_ID = aws_cognito_user_pool_client.web.id, COGNITO_DOMAIN = "https://${aws_cognito_user_pool_domain.app.domain}.auth.${var.region}.amazoncognito.com", COGNITO_SCOPE = "gateway/access", TELEMETRY_ENABLED = "true", OTEL_SERVICE_NAME = var.name, DEPLOYMENT_ENVIRONMENT = "production", TRACE_SAMPLE_RATE = tostring(var.trace_sample_rate), OTEL_EXPORTER_OTLP_TRACES_ENDPOINT = "http://127.0.0.1:4318/v1/traces" }) : { name = k, value = v }],
     secrets          = var.openai_secret_arn == null ? [] : [{ name = "OPENAI_API_KEY", valueFrom = var.openai_secret_arn }],
     logConfiguration = { logDriver = "awslogs", options = { awslogs-group = aws_cloudwatch_log_group.app.name, awslogs-region = var.region, awslogs-stream-prefix = "gateway" } },
     healthCheck      = { command = ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live', timeout=3)\""], interval = 30, timeout = 5, retries = 3, startPeriod = 30 }
+    }, {
+    name              = "otel-collector", image = var.collector_image, essential = false,
+    memoryReservation = 128, command = ["--config=env:OTEL_CONFIG"],
+    environment       = [{ name = "OTEL_CONFIG", value = local.collector_config }, { name = "AWS_REGION", value = var.region }],
+    logConfiguration  = { logDriver = "awslogs", options = { awslogs-group = aws_cloudwatch_log_group.app.name, awslogs-region = var.region, awslogs-stream-prefix = "collector" } }
   }])
 }
 resource "aws_ecs_service" "app" {
@@ -147,5 +152,5 @@ resource "aws_ecs_service" "app" {
   }
   # Releases own the service revision; Terraform still registers configuration changes.
   lifecycle { ignore_changes = [task_definition] }
-  depends_on = [aws_lb_listener.https, aws_iam_role_policy_attachment.execution, aws_iam_role_policy.secrets, aws_iam_role_policy.runtime]
+  depends_on = [aws_lb_listener.https, aws_iam_role_policy_attachment.execution, aws_iam_role_policy.secrets, aws_iam_role_policy.runtime, aws_iam_role_policy.tracing]
 }
