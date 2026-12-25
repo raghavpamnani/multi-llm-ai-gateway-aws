@@ -1,7 +1,9 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Message, Model, Reply, request } from './api';
+import { Comparison } from './Comparison';
 
 export function App() {
+  const [view, setView] = useState<'chat' | 'compare'>('chat');
   const [models, setModels] = useState<Model[]>([]);
   const [model, setModel] = useState('');
   const [loading, setLoading] = useState(true);
@@ -49,10 +51,11 @@ export function App() {
       <div className="aside-bottom">MULTI-LLM GATEWAY<br/><small>Portfolio edition · v0.1</small></div>
     </aside>
     <main>
-      <header><span>Workspace <span className="slash">/</span> Playground</span><span className="badge">{isMock ? "MOCK PROVIDER" : "LIVE PROVIDER"}</span></header>
+      <header><span>Workspace <span className="slash">/</span> Playground</span><span className="badge">{view === "compare" ? "MODEL COMPARISON" : isMock ? "MOCK PROVIDER" : "LIVE PROVIDER"}</span></header>
       <div className="content">
-        <div className="heading"><div><div className="eyebrow">BUILD. EXPERIMENT. OBSERVE.</div><h1>Your model playground</h1><p>One conversation. A consistent gateway.</p></div><button disabled={busy} onClick={() => { setMessages([]); setResult(null); setDraft(''); setError(''); }}>＋ New chat</button></div>
-        <div className="demo-notice"><span>◉</span><div><strong>{isMock ? "Demo mode, zero API costs." : "Live inference enabled."}</strong> {isMock ? "Mock Echo returns your input to demonstrate the full request flow." : "Messages are sent to the selected provider. API usage incurs charges."}</div></div>
+        <div className="heading"><div><div className="eyebrow">BUILD. EXPERIMENT. OBSERVE.</div><h1>Your model playground</h1><p>One conversation. A consistent gateway.</p></div><button hidden={view !== 'chat'} disabled={busy} onClick={() => { setMessages([]); setResult(null); setDraft(''); setError(''); }}>＋ New chat</button></div>
+        <div className="view-tabs" role="group" aria-label="Playground view"><button aria-pressed={view === 'chat'} disabled={busy} onClick={() => setView('chat')}>Chat</button><button aria-pressed={view === 'compare'} disabled={busy || loading || !models.length} onClick={() => setView('compare')}>Compare models</button></div>
+        <div hidden={view !== 'chat'}><div className="demo-notice"><span>◉</span><div><strong>{isMock ? "Demo mode, zero API costs." : "Live inference enabled."}</strong> {isMock ? "Mock Echo returns your input to demonstrate the full request flow." : "Messages are sent to the selected provider. API usage incurs charges."}</div></div>
         <div className="panels"><section className="chat" aria-label="Chat playground">
           <div className="chat-title"><span><span className="status-dot"/> Conversation</span><small>{messages.length ? `${messages.length} messages` : 'Ready when you are'}</small></div>
           <div className="messages" role="log" aria-live="polite">
@@ -65,8 +68,8 @@ export function App() {
         </section>
         <section className="settings" aria-label="Model settings"><div className="eyebrow">CONFIGURATION</div><h2>Make it your own</h2><label htmlFor="model">Model</label><select id="model" value={model} disabled={loading || busy || !models.length} onChange={e => { setModel(e.target.value); setMessages([]); setResult(null); setError(''); }}>{!models.length && <option value="">{loading ? 'Connecting…' : 'Unavailable'}</option>}{models.map(m => <option key={m.id} value={m.id}>{m.id}</option>)}</select><p className="hint">{models.find(m => m.id === model)?.description ?? 'Models are discovered from the gateway.'}</p><label htmlFor="limit">Maximum output tokens / units <span>{limit}</span></label><input id="limit" type="range" min="1" max="1024" value={limit} disabled={busy} onChange={e => setLimit(Number(e.target.value))}/><p className="hint">{isMock ? "Mock units count whitespace-separated words, not real model tokens." : "Provider-reported tokens. Reasoning may use some of the output budget."}</p>
           <div className="metrics"><div className="eyebrow">LATEST RESPONSE</div><dl><div><dt>Latency</dt><dd>{result ? `${result.latency} ms` : '—'}</dd></div><div><dt>Input / output</dt><dd>{result ? `${result.usage.input_tokens} / ${result.usage.output_tokens}` : '—'}</dd></div><div><dt>Estimated cost</dt><dd>{result ? (result.estimated_cost_usd === null ? 'Not estimated' : `$${result.estimated_cost_usd.toFixed(2)}`) : '—'}</dd></div><div><dt>Finish reason</dt><dd>{result?.finish_reason ?? '—'}</dd></div></dl>{result && <p className="request-id">Request ID<br/>{result.request_id}</p>}</div>
-          <div className="roadmap"><strong>What’s next</strong><p>OpenAI and Bedrock adapters are available with server configuration. Routing and comparison are next.</p><span>CONFIGURE PROVIDERS ON SERVER</span></div>
-        </section></div><footer>Built with React + TypeScript · FastAPI <span>Local development workspace</span></footer>
+          <div className="roadmap"><strong>What’s next</strong><p>OpenAI and Bedrock adapters are available with server configuration. Compare enabled models in the comparison view. Routing is next.</p><span>CONFIGURE PROVIDERS ON SERVER</span></div>
+        </section></div></div><div hidden={view !== 'compare'}>{models.length > 0 && <Comparison models={models}/>}</div><footer>Built with React + TypeScript · FastAPI <span>Local development workspace</span></footer>
       </div>
     </main>
   </div>;

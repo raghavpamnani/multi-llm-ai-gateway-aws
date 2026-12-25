@@ -87,3 +87,11 @@ npm run build
 ```
 
 The production build is written to `apps/web/dist`. Deploying it requires a same-origin reverse proxy for `/v1` to the gateway; `vite preview` alone does not configure that API connection. The local Vite development server is the supported interview demo setup for this milestone.
+
+## Compare models side by side
+
+Open **Compare models** in the playground. Configure at least two models using the [live provider guide](docs/live-providers.md); the selectors default to OpenAI and Bedrock when both are enabled. Choose two different models, enter one shared prompt, set an output budget, and click **Compare models**.
+
+Both requests run concurrently through `/v1/chat` using identical prompt text and output limits, with no previous chat history. Each card independently shows its response or error, browser-observed latency, input/output/total usage, finish reason, request ID, and cost estimate when available. One failed request does not discard the other result. Running again sends two new requests and can incur two new charges.
+
+Latency includes browser, network, gateway, and inference time; it is not a controlled benchmark. Token counts use each provider's tokenizer and may include reasoning; mock whitespace units are explicitly labeled. Equal output limits do not guarantee equal response lengths. Live cost remains **Not estimated** until pricing is configured. Results stay in browser memory. Automated comparison tests use simulated provider responses, without paid calls.
