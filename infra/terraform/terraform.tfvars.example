@@ -1,0 +1,13 @@
+region             = "us-east-1"
+name               = "ai-gateway-demo"
+vpc_id             = "vpc-REPLACE"
+public_subnet_ids  = ["subnet-PUBLIC-A", "subnet-PUBLIC-B"]
+private_subnet_ids = ["subnet-PRIVATE-A", "subnet-PRIVATE-B"]
+certificate_arn    = "arn:aws:acm:us-east-1:123456789012:certificate/REPLACE"
+allowed_cidrs      = ["203.0.113.10/32"] # replace with your public IPv4 address
+image_uri          = "123456789012.dkr.ecr.us-east-1.amazonaws.com/ai-gateway-demo@sha256:REPLACE_WITH_64_HEX_DIGEST"
+# Default is mock-only. Enable live providers only after IAM/secrets setup.
+environment = {}
+# environment = { OPENAI_MODELS = "your-model", BEDROCK_MODELS = "your-profile" }
+# openai_secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:gateway-openai-SUFFIX"
+# bedrock_resource_arns = ["arn:aws:bedrock:us-east-1::foundation-model/YOUR_MODEL"]

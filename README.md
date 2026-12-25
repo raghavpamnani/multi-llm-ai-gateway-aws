@@ -107,3 +107,7 @@ The **Documents** view uploads UTF-8 `.txt`/`.md` files to S3, indexes overlappi
 ## Multi-step agents with LangGraph
 
 The **Agent** tab lets a live model choose document retrieval, bounded arithmetic, and final-answer actions in a LangGraph loop. It displays tool results, source excerpts, call counts, and known cost estimates. Runs allow at most four tool calls and five model calls. Follow the [interview demo guide](docs/agent-demo.md) and upload the included fictional rates document for a retrieval-and-calculation walkthrough.
+
+## Docker and AWS ECS Fargate
+
+The root Dockerfile packages React and FastAPI into one non-root container. Terraform creates an ECR repository (separate bootstrap root), then ECS Fargate behind an HTTPS ALB with restricted ingress, task IAM roles, Secrets Manager injection, and CloudWatch logs. It uses your existing VPC/subnets, certificate, and outbound connectivity. Follow [deployment and cleanup instructions](docs/deployment.md). No AWS resources are created until you review and apply Terraform.

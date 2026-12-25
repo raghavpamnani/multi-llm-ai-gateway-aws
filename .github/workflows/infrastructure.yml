@@ -1,0 +1,33 @@
+name: Container and Terraform checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t gateway:test .
+      - run: |
+          docker run -d --name gateway -p 127.0.0.1:8000:8000 gateway:test
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8000/health/live; then break; fi
+            sleep 2
+          done
+          curl --fail http://127.0.0.1:8000/health/live
+          curl --fail http://127.0.0.1:8000/
+          curl --fail http://127.0.0.1:8000/v1/models
+      - if: always()
+        run: docker logs gateway || true
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.9.8'
+      - run: terraform -chdir=infra/terraform fmt -check -recursive
+      - run: terraform -chdir=infra/terraform init -backend=false
+      - run: terraform -chdir=infra/terraform validate
+      - run: terraform -chdir=infra/terraform/registry init -backend=false
+      - run: terraform -chdir=infra/terraform/registry validate

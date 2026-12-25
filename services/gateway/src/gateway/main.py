@@ -112,6 +112,10 @@ def create_app(provider: Provider | None = None, rag_store=None) -> FastAPI:
     def chat(request: ChatRequest):
         return adapter.chat(request)
 
+    import os
+    from fastapi.staticfiles import StaticFiles
+    if os.getenv("WEB_DIST"):
+        app.mount("/", StaticFiles(directory=os.environ["WEB_DIST"], html=True), name="web")
     return app
 
 
