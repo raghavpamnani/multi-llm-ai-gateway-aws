@@ -1,11 +1,11 @@
 # Multi-LLM AI Gateway on AWS
 
-A production-oriented portfolio platform for accessing multiple language models through one API. This repository includes a runnable mock-backed FastAPI gateway, tests, and an architecture plan. Live provider integrations and AWS deployment are planned.
+A production-oriented portfolio platform for accessing multiple language models through one API. This repository includes a React + TypeScript chat interface, a runnable mock-backed FastAPI gateway, tests, and an architecture plan. Live provider integrations and AWS deployment are planned.
 
 ## Planned capabilities
 
 - Unified chat API with provider adapters and normalized usage reporting.
-- React chat and model comparison interface.
+- React chat interface (implemented) and model comparison (planned).
 - Policy-based routing, explicit fallback, request budgets, and cost estimates.
 - Tenant-isolated retrieval and bounded agent workflows.
 - Terraform-managed AWS infrastructure, CI checks, and operational telemetry.
@@ -19,7 +19,7 @@ packages/contracts/        Shared API contracts and examples
 infra/terraform/           AWS infrastructure modules and environments
 evals/                     Evaluation datasets and scoring harness
 docs/                      Architecture, decisions, and roadmap
-.github/workflows/         CI/CD workflows (to be implemented)
+.github/workflows/         API and frontend CI checks
 ```
 
 Start with [architecture](docs/architecture.md) and the [delivery roadmap](docs/roadmap.md).
@@ -61,3 +61,29 @@ python -m pytest services/gateway/tests -q
 ```
 
 For an interview demo, show model discovery, a chat request, output truncation with `max_output_tokens: 3`, and validation errors in `/docs`. Explain the `Provider` interface as the extension point for Bedrock and direct providers. Authentication, rate limiting, real inference, and AWS deployment remain future milestones; bind this unauthenticated demo to localhost.
+
+## Run the chat interface
+
+Use Node.js 22.22.2 or newer and npm. Keep the FastAPI server running on port 8000 using the instructions above, then open another terminal:
+
+```bash
+cd apps/web
+npm ci
+npm run dev
+```
+
+Open the local URL printed by Vite (normally `http://127.0.0.1:5173`). The development server proxies `/v1` requests to `http://127.0.0.1:8000`, so browser credentials and CORS configuration are unnecessary. If that port is occupied, use the URL Vite prints.
+
+The playground discovers available models, sends conversation history, shows the latest usage and latency, and lets you adjust the maximum output or start a new chat. Failed requests preserve your draft. Chat history stays in browser memory and resets on refresh.
+
+**Available model:** `mock-echo` only. This is a deterministic echo adapter, not an actual language model. OpenAI, Anthropic, Meta, and Amazon model integrations are roadmap items and are not connected. No provider API keys are needed.
+
+Frontend checks:
+
+```bash
+cd apps/web
+npm test
+npm run build
+```
+
+The production build is written to `apps/web/dist`. Deploying it requires a same-origin reverse proxy for `/v1` to the gateway; `vite preview` alone does not configure that API connection. The local Vite development server is the supported interview demo setup for this milestone.

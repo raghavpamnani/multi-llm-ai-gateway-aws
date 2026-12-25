@@ -1,0 +1,72 @@
+import { FormEvent, useEffect, useRef, useState } from 'react';
+import { Message, Model, Reply, request } from './api';
+
+export function App() {
+  const [models, setModels] = useState<Model[]>([]);
+  const [model, setModel] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [limit, setLimit] = useState(256);
+  const [result, setResult] = useState<(Reply & { latency: number }) | null>(null);
+  const bottom = useRef<HTMLDivElement>(null);
+  async function loadModels() {
+    setLoading(true); setError('');
+    try {
+      const available = await request<Model[]>('/v1/models');
+      setModels(available); setModel(available[0]?.id ?? '');
+      if (!available.length) setError('No models available from the gateway.');
+    } catch { setError('Cannot reach the gateway. Start the API on port 8000, then retry.'); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => { void loadModels(); }, []);
+  useEffect(() => { bottom.current?.scrollIntoView?.({ behavior: 'smooth' }); }, [messages, busy]);
+  async function send(event: FormEvent) {
+    event.preventDefault();
+    if (!draft.trim() || busy || !model) return;
+    const pending: Message[] = [...messages, { role: 'user', content: draft.trim() }];
+    setBusy(true); setError('');
+    const start = performance.now();
+    try {
+      const reply = await request<Reply>('/v1/chat', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model, messages: pending, max_output_tokens: limit }),
+      });
+      setMessages([...pending, reply.message]); setDraft('');
+      setResult({ ...reply, latency: Math.round(performance.now() - start) });
+    } catch (err) { setError(err instanceof Error ? err.message : 'Request failed. Please retry.'); }
+    finally { setBusy(false); }
+  }
+  return <div className="shell">
+    <aside>
+      <a className="brand" href="/">◈ <span>relay<span className="brand-dot">.</span></span></a>
+      <div className="workspace">AI WORKSPACE</div>
+      <div className="nav-active">↗ &nbsp; Playground</div>
+      <div className="aside-note"><span className="status-dot"/> LOCAL DEMO<br/><p>A unified interface.<br/>A foundation for many models.</p></div>
+      <div className="aside-bottom">MULTI-LLM GATEWAY<br/><small>Portfolio edition · v0.1</small></div>
+    </aside>
+    <main>
+      <header><span>Workspace <span className="slash">/</span> Playground</span><span className="badge">MOCK PROVIDER</span></header>
+      <div className="content">
+        <div className="heading"><div><div className="eyebrow">BUILD. EXPERIMENT. OBSERVE.</div><h1>Your model playground</h1><p>One conversation. A consistent gateway.</p></div><button disabled={busy} onClick={() => { setMessages([]); setResult(null); setDraft(''); setError(''); }}>＋ New chat</button></div>
+        <div className="demo-notice"><span>◉</span><div><strong>Demo mode, zero API costs.</strong> Mock Echo returns your input to demonstrate the full request flow. Real AI providers are planned.</div></div>
+        <div className="panels"><section className="chat" aria-label="Chat playground">
+          <div className="chat-title"><span><span className="status-dot"/> Conversation</span><small>{messages.length ? `${messages.length} messages` : 'Ready when you are'}</small></div>
+          <div className="messages" role="log" aria-live="polite">
+            {!messages.length && <div className="empty"><div className="empty-icon">◈</div><h2>A single entry point for AI</h2><p>Send a message to explore the gateway.<br/>Watch response usage and latency appear alongside it.</p><div className="suggestions">{['Explain an AI gateway', 'How does model routing work?'].map(text => <button key={text} onClick={() => setDraft(text)} disabled={busy}>{text} ↗</button>)}</div></div>}
+            {messages.map((message, i) => <article key={i} className={`message ${message.role}`}><div className="role">{message.role === 'user' ? 'YOU' : '◈ MOCK ECHO'}</div><p>{message.content}</p></article>)}
+            {busy && <p className="working" role="status">Waiting for gateway…</p>}<div ref={bottom}/>
+          </div>
+          {error && <div className="error" role="alert">{error} {!model && <button onClick={() => void loadModels()} disabled={loading}>Retry connection</button>}</div>}
+          <form onSubmit={send}><label className="sr-only" htmlFor="message">Your message</label><textarea id="message" placeholder="Send a message to the gateway…" value={draft} maxLength={16000} disabled={busy} onChange={e => setDraft(e.target.value)}/><div className="composer-footer"><small>Mock responses · No real AI inference</small><button className="primary" disabled={busy || loading || !model || !draft.trim()} type="submit">{busy ? 'Sending…' : 'Send message ↑'}</button></div></form>
+        </section>
+        <section className="settings" aria-label="Model settings"><div className="eyebrow">CONFIGURATION</div><h2>Make it your own</h2><label htmlFor="model">Model</label><select id="model" value={model} disabled={loading || busy || !models.length} onChange={e => setModel(e.target.value)}>{!models.length && <option value="">{loading ? 'Connecting…' : 'Unavailable'}</option>}{models.map(m => <option key={m.id} value={m.id}>{m.id}</option>)}</select><p className="hint">{models.find(m => m.id === model)?.description ?? 'Models are discovered from the gateway.'}</p><label htmlFor="limit">Maximum output units <span>{limit}</span></label><input id="limit" type="range" min="1" max="1024" value={limit} disabled={busy} onChange={e => setLimit(Number(e.target.value))}/><p className="hint">Mock units count whitespace-separated words, not real model tokens.</p>
+          <div className="metrics"><div className="eyebrow">LATEST RESPONSE</div><dl><div><dt>Latency</dt><dd>{result ? `${result.latency} ms` : '—'}</dd></div><div><dt>Input / output units</dt><dd>{result ? `${result.usage.input_tokens} / ${result.usage.output_tokens}` : '—'}</dd></div><div><dt>Estimated cost</dt><dd>{result ? '$0.00' : '—'}</dd></div><div><dt>Finish reason</dt><dd>{result?.finish_reason ?? '—'}</dd></div></dl>{result && <p className="request-id">Request ID<br/>{result.request_id}</p>}</div>
+          <div className="roadmap"><strong>What’s next</strong><p>Bedrock and direct-provider adapters, intelligent routing, and model comparison.</p><span>PLANNED · NOT CONNECTED</span></div>
+        </section></div><footer>Built with React + TypeScript · FastAPI <span>Local development workspace</span></footer>
+      </div>
+    </main>
+  </div>;
+}
