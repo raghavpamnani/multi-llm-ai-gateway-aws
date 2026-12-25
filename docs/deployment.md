@@ -14,7 +14,7 @@ It deliberately does not create a VPC, NAT gateways, certificate, DNS zone, secr
 1. An AWS account with billing, AWS CLI v2, Docker with Buildx, Terraform 1.6+, and a deployment identity. Prefer AWS SSO. The identity needs permissions for the resources in both Terraform roots, ECR push, and scoped `iam:PassRole` for the created ECS roles. IAM role and service creation may require administrator assistance. Do not use root credentials.
 2. An existing VPC with DNS support, two public subnets in distinct availability zones, and two private subnets. Public subnets need an internet-gateway route for the ALB. Private tasks need outbound HTTPS access to ECR, S3 image layers, CloudWatch, Secrets Manager, Bedrock, and OpenAI if enabled. A NAT gateway is the simple option; AWS endpoints can cover supported AWS services, but OpenAI still needs internet egress. This stack does not manage those routes/endpoints.
 3. A domain you control and a validated ACM certificate in the deployment Region. Terraform creates only an HTTPS listener. After deployment, add a DNS CNAME/alias from your certificate-covered hostname to the ALB. Browsing the raw ALB hostname will not match your certificate.
-4. Your current public IPv4 CIDR (normally `/32`) for ALB ingress. The application still has no login or tenant isolation. Keep access restricted to trusted interview/demo IPs; do not expose paid endpoints broadly. The ALB accepts 443; tasks accept 8000 only from the ALB security group.
+4. Your current public IPv4 CIDR (normally `/32`) for ALB ingress. Cognito sign-in is now required by the ECS configuration; shared admin documents still have no per-user tenant isolation. Keep access restricted to trusted interview/demo IPs; do not expose paid endpoints broadly. The ALB accepts 443; tasks accept 8000 only from the ALB security group.
 5. Optional live providers: [OpenAI/Bedrock setup](live-providers.md). Store the OpenAI key as a **plain-string secret value** in Secrets Manager, not a JSON object. Supply its ARN, never its value, to Terraform. Customer-managed secret encryption additionally needs `secret_kms_key_arn` and an appropriate KMS key policy.
 6. Optional RAG: existing S3 bucket, OpenSearch Serverless SEARCH collection/index, network connectivity, and access policies from [RAG setup](rag-setup.md). Add the created ECS task role ARN to the collection's data access policy. This requires a follow-up administrator action; IAM `aoss:APIAccessAll` alone is insufficient.
 
@@ -64,7 +64,7 @@ Copy the returned digest into `image_uri` as `REPOSITORY_URL@sha256:DIGEST`. ECS
 cp infra/terraform/terraform.tfvars.example infra/terraform/terraform.tfvars
 ```
 
-Edit the ignored file: VPC, subnet IDs, allowed CIDRs, ACM ARN, image digest, and Region. Start with `environment = {}` for mock-only deployment. Live provider settings belong in `environment`; only the allowlisted non-secret configuration keys are accepted. Set `openai_secret_arn` for key injection. Set `bedrock_resource_arns` to the selected foundation models and inference profiles/destination models your calls require. Do not set AWS access keys or `AWS_PROFILE` in the task environment.
+Edit the ignored file: VPC, subnet IDs, allowed CIDRs, ACM ARN, image digest, Region, and the required `app_url` HTTPS origin. Follow [Cognito setup](authentication.md) to create users and admin-group membership. Start with `environment = {}` for mock-only deployment. Live provider settings belong in `environment`; only the allowlisted non-secret configuration keys are accepted. Set `openai_secret_arn` for key injection. Set `bedrock_resource_arns` to the selected foundation models and inference profiles/destination models your calls require. Do not set AWS access keys or `AWS_PROFILE` in the task environment.
 
 For RAG, set `RAG_ENABLED`, bucket name, collection URL and index in `environment`; set `rag_bucket_arn` and `opensearch_collection_arn` for task permissions. Customer-managed S3 KMS policies are not included by this stack; add scoped encryption permissions before enabling such buckets.
 
@@ -88,7 +88,7 @@ aws ecs update-service --cluster ai-gateway-demo --service ai-gateway-demo --for
 aws logs tail /ecs/ai-gateway-demo --since 10m
 ```
 
-Check stopped-task reasons for image-pull, missing-secret, or startup errors. Confirm private subnet outbound routes and execution-role access. Check ALB target health, certificate/DNS, and your source IP if the site is unreachable. App readiness is configuration-only, not a paid-provider connectivity probe. Existing agent SDK/deadline limits still apply; ALB idle timeout is 240 seconds. There is no autoscaling, WAF, Cognito, multi-tenant authorization, or persistent billing database yet.
+Check stopped-task reasons for image-pull, missing-secret, or startup errors. Confirm private subnet outbound routes and execution-role access. Check ALB target health, certificate/DNS, and your source IP if the site is unreachable. App readiness is configuration-only, not a paid-provider connectivity probe. Existing agent SDK/deadline limits still apply; ALB idle timeout is 240 seconds. Cognito authentication is configured; autoscaling, WAF, tenant-isolated document authorization, and persistent billing remain future work.
 
 ## Terraform state
 

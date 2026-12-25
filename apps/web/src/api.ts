@@ -1,3 +1,4 @@
+import { accessToken, expireSession } from './session';
 export type Message = { role: 'user' | 'assistant'; content: string };
 export type Model = { id: string; provider: string; description: string };
 export type Reply = {
@@ -9,7 +10,11 @@ export type Reply = {
   usage: { input_tokens: number; output_tokens: number; total_tokens: number; measurement: string };
 };
 export async function request<T>(path: string, options: RequestInit = {}, timeoutMs = 60000): Promise<T> {
-  const response = await fetch(path, { ...options, signal: AbortSignal.timeout(timeoutMs) });
+  const headers = new Headers(options.headers);
+  const token = accessToken();
+  if(token) headers.set("Authorization",`Bearer ${token}`);
+  const response = await fetch(path, { ...options, headers, signal: AbortSignal.timeout(timeoutMs) });
+  if(response.status === 401) expireSession();
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     if (typeof body?.detail === 'string') throw new Error(body.detail);

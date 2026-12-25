@@ -79,12 +79,17 @@ class MockProvider:
         )
 
 
-def create_app(provider: Provider | None = None, rag_store=None) -> FastAPI:
+def create_app(provider: Provider | None = None, rag_store=None, auth=None) -> FastAPI:
+    from .auth import Cognito, install
+    auth = auth if auth is not None else Cognito()
     from .providers import configured_registry
     from .routing import Router
     adapter = Router(provider if provider is not None else configured_registry())
     app = FastAPI(title="Multi-LLM AI Gateway", version="0.1.0",
-                  description="Unified text API. Live providers require explicit server configuration.")
+                  description="Unified text API. Live providers require explicit server configuration.",
+                  docs_url=None if auth.enabled else "/docs", redoc_url=None if auth.enabled else "/redoc",
+                  openapi_url=None if auth.enabled else "/openapi.json")
+    install(app, auth)
 
     from .rag import routes, configured_store
     store = rag_store if rag_store is not None else configured_store()

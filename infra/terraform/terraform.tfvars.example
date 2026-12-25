@@ -11,3 +11,5 @@ environment = {}
 # environment = { OPENAI_MODELS = "your-model", BEDROCK_MODELS = "your-profile" }
 # openai_secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:gateway-openai-SUFFIX"
 # bedrock_resource_arns = ["arn:aws:bedrock:us-east-1::foundation-model/YOUR_MODEL"]
+
+app_url = "https://ai.example.com" # certificate-covered HTTPS origin, no trailing slash
