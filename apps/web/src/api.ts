@@ -8,8 +8,8 @@ export type Reply = {
     attempts: {model: string; status: string; latency_ms: number; estimated_cost_usd: number | null; error_code: string | null}[] } | null;
   usage: { input_tokens: number; output_tokens: number; total_tokens: number; measurement: string };
 };
-export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(path, { ...options, signal: AbortSignal.timeout(60000) });
+export async function request<T>(path: string, options: RequestInit = {}, timeoutMs = 60000): Promise<T> {
+  const response = await fetch(path, { ...options, signal: AbortSignal.timeout(timeoutMs) });
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     if (typeof body?.detail === 'string') throw new Error(body.detail);

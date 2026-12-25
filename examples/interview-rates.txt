@@ -1,0 +1,6 @@
+Interview demo rates (fictional, not AWS pricing)
+
+A demo worker instance costs 12 USD per day.
+The team needs 3 worker instances for 30 days.
+A fixed support fee of 90 USD applies to the entire period.
+All figures are illustrative and exclude taxes.

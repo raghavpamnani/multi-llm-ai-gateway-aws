@@ -1,6 +1,6 @@
 # Live provider setup
 
-This milestone implements text-only OpenAI Responses and Amazon Bedrock Converse adapters. It is a local portfolio application, not yet an enterprise deployment: authentication, durable budgets, production rate limits, streaming, agents and SageMaker remain future milestones. Comparison, routing, and document RAG now have dedicated guides.
+This milestone implements text-only OpenAI Responses and Amazon Bedrock Converse adapters. It is a local portfolio application, not yet an enterprise deployment: authentication, durable budgets, production rate limits, streaming, SageMaker remains a future milestone. See the agent demo guide for bounded LangGraph tools. Comparison, routing, and document RAG now have dedicated guides.
 
 ## Server setup
 

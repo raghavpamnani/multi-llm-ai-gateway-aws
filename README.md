@@ -103,3 +103,7 @@ Select **Auto · intelligent routing** in Chat to use configured preference or l
 ## Ask questions about documents (RAG)
 
 The **Documents** view uploads UTF-8 `.txt`/`.md` files to S3, indexes overlapping chunks in OpenSearch Serverless, and generates answers with numbered citations and inspectable source excerpts. This milestone uses keyword retrieval (BM25), not vector embeddings. Configure a private bucket, a Serverless **SEARCH** collection, IAM/data access policies, and a live model using the [RAG AWS setup guide](docs/rag-setup.md). RAG is disabled by default; no cloud resources are provisioned automatically. This local demo uses one shared document workspace and has no tenant isolation yet.
+
+## Multi-step agents with LangGraph
+
+The **Agent** tab lets a live model choose document retrieval, bounded arithmetic, and final-answer actions in a LangGraph loop. It displays tool results, source excerpts, call counts, and known cost estimates. Runs allow at most four tool calls and five model calls. Follow the [interview demo guide](docs/agent-demo.md) and upload the included fictional rates document for a retrieval-and-calculation walkthrough.

@@ -2,9 +2,10 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Message, Model, Reply, request } from './api';
 import { Comparison } from './Comparison';
 import { Rag } from './Rag';
+import { Agent } from './Agent';
 
 export function App() {
-  const [view, setView] = useState<'chat' | 'compare' | 'rag'>('chat');
+  const [view, setView] = useState<'chat' | 'compare' | 'rag' | 'agent'>('chat');
   const [models, setModels] = useState<Model[]>([]);
   const [model, setModel] = useState('');
   const [policy, setPolicy] = useState('balanced');
@@ -58,7 +59,7 @@ export function App() {
       <header><span>Workspace <span className="slash">/</span> Playground</span><span className="badge">{view === "compare" ? "MODEL COMPARISON" : isMock ? "MOCK PROVIDER" : "LIVE PROVIDER"}</span></header>
       <div className="content">
         <div className="heading"><div><div className="eyebrow">BUILD. EXPERIMENT. OBSERVE.</div><h1>Your model playground</h1><p>One conversation. A consistent gateway.</p></div><button hidden={view !== 'chat'} disabled={busy} onClick={() => { setMessages([]); setResult(null); setDraft(''); setError(''); }}>＋ New chat</button></div>
-        <div className="view-tabs" role="group" aria-label="Playground view"><button aria-pressed={view === 'chat'} disabled={busy} onClick={() => setView('chat')}>Chat</button><button aria-pressed={view === 'compare'} disabled={busy || loading || !models.length} onClick={() => setView('compare')}>Compare models</button><button aria-pressed={view === 'rag'} disabled={busy || loading} onClick={() => setView('rag')}>Documents</button></div>
+        <div className="view-tabs" role="group" aria-label="Playground view"><button aria-pressed={view === 'chat'} disabled={busy} onClick={() => setView('chat')}>Chat</button><button aria-pressed={view === 'compare'} disabled={busy || loading || !models.length} onClick={() => setView('compare')}>Compare models</button><button aria-pressed={view === 'rag'} disabled={busy || loading} onClick={() => setView('rag')}>Documents</button><button aria-pressed={view === 'agent'} disabled={busy || loading} onClick={() => setView('agent')}>Agent</button></div>
         <div hidden={view !== 'chat'}><div className="demo-notice"><span>◉</span><div><strong>{isMock ? "Demo mode, zero API costs." : "Live inference enabled."}</strong> {isMock ? "Mock Echo returns your input to demonstrate the full request flow." : "Messages are sent to the selected provider. API usage incurs charges."}</div></div>
         <div className="panels"><section className="chat" aria-label="Chat playground">
           <div className="chat-title"><span><span className="status-dot"/> Conversation</span><small>{messages.length ? `${messages.length} messages` : 'Ready when you are'}</small></div>
@@ -76,7 +77,7 @@ export function App() {
           {result?.routing && <div className="route-details"><strong>Routing decision</strong><p className="hint">{result.routing.policy} → {result.routing.selected_model}<br/>{result.routing.fallback_used ? 'Fallback used' : 'Primary model used'}</p>{result.routing.attempts.map((a, i) => <p className="hint" key={i}>{i + 1}. {a.model} · {a.status} · {a.latency_ms} ms{a.error_code && ` · ${a.error_code}`}<br/>Cost: {a.estimated_cost_usd === null ? 'unknown' : `$${a.estimated_cost_usd.toFixed(6)}`}</p>)}<p className="hint">Known request estimate: ${result.routing.known_estimated_cost_usd.toFixed(6)}{!result.routing.cost_complete && ' · incomplete; other charges may apply'}</p></div>}
           <div className="metrics"><button disabled={busy} onClick={async () => { try { setMetrics(await request<Record<string, unknown>>('/v1/metrics')); } catch { setError('Cannot load process usage totals.'); } }}>Refresh cost tracking</button>{metrics && <div className="hint">Requests: {String(metrics.requests)} · Attempts: {String(metrics.attempts)}<br/>Known estimate: ${Number(metrics.known_estimated_cost_usd).toFixed(6)}<br/>Unknown-cost attempts: {String(metrics.unknown_cost_attempts)}<br/>Process-local totals; reset on restart.</div>}</div>
           <div className="roadmap"><strong>What’s next</strong><p>OpenAI and Bedrock adapters are available with server configuration. Routing, bounded fallback, and configurable cost estimates are available. Document RAG is available. AWS deployment is next.</p><span>CONFIGURE PROVIDERS ON SERVER</span></div>
-        </section></div></div><div hidden={view !== 'compare'}>{models.length > 0 && <Comparison models={models}/>}</div><div hidden={view !== 'rag'}><Rag models={models} key={models.map(m => m.id).join(',')}/></div><footer>Built with React + TypeScript · FastAPI <span>Local development workspace</span></footer>
+        </section></div></div><div hidden={view !== 'compare'}>{models.length > 0 && <Comparison models={models}/>}</div><div hidden={view !== 'rag'}><Rag models={models} key={models.map(m => m.id).join(',')}/></div><div hidden={view !== 'agent'}><Agent models={models} key={models.map(m => m.id).join(',')}/></div><footer>Built with React + TypeScript · FastAPI <span>Local development workspace</span></footer>
       </div>
     </main>
   </div>;

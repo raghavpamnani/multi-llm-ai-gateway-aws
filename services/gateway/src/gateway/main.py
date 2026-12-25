@@ -87,7 +87,10 @@ def create_app(provider: Provider | None = None, rag_store=None) -> FastAPI:
                   description="Unified text API. Live providers require explicit server configuration.")
 
     from .rag import routes, configured_store
-    app.include_router(routes(adapter, rag_store if rag_store is not None else configured_store()))
+    store = rag_store if rag_store is not None else configured_store()
+    app.include_router(routes(adapter, store))
+    from .agent import routes as agent_routes
+    app.include_router(agent_routes(adapter, store))
 
     @app.get("/health/live")
     def live() -> dict[str, str]:
