@@ -145,5 +145,7 @@ resource "aws_ecs_service" "app" {
     container_name   = "gateway"
     container_port   = 8000
   }
+  # Releases own the service revision; Terraform still registers configuration changes.
+  lifecycle { ignore_changes = [task_definition] }
   depends_on = [aws_lb_listener.https, aws_iam_role_policy_attachment.execution, aws_iam_role_policy.secrets, aws_iam_role_policy.runtime]
 }

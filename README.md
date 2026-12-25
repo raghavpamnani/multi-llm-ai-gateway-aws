@@ -111,3 +111,7 @@ The **Agent** tab lets a live model choose document retrieval, bounded arithmeti
 ## Docker and AWS ECS Fargate
 
 The root Dockerfile packages React and FastAPI into one non-root container. Terraform creates an ECR repository (separate bootstrap root), then ECS Fargate behind an HTTPS ALB with restricted ingress, task IAM roles, Secrets Manager injection, and CloudWatch logs. It uses your existing VPC/subnets, certificate, and outbound connectivity. Follow [deployment and cleanup instructions](docs/deployment.md). No AWS resources are created until you review and apply Terraform.
+
+## GitHub Actions CI/CD
+
+The **Release to ECS** workflow gates deployment on tests, container smoke checks, and Terraform validation. With `CD_ENABLED=true` and a protected `production` environment, it assumes an AWS role through OIDC, pushes an immutable ECR image, deploys its digest to ECS, verifies the rollout, and attempts rollback on failure. Follow the [GitHub and AWS setup guide](docs/cicd.md). No long-lived AWS keys belong in GitHub; deployment is disabled until configured.

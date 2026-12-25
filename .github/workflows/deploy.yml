@@ -1,0 +1,91 @@
+name: Release to ECS
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ecs-production
+  cancel-in-progress: false
+jobs:
+  tests:
+    uses: ./.github/workflows/test.yml
+  infrastructure:
+    uses: ./.github/workflows/infrastructure.yml
+  release:
+    if: github.ref == 'refs/heads/main' && vars.CD_ENABLED == 'true'
+    needs: [tests, infrastructure]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+      ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+      ECS_SERVICE: ${{ vars.ECS_SERVICE }}
+      ECS_TASK_FAMILY: ${{ vars.ECS_TASK_FAMILY }}
+      IMAGE_TAG: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check configuration
+        env:
+          ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+        run: |
+          set -euo pipefail
+          for value in AWS_REGION ECR_REPOSITORY ECS_CLUSTER ECS_SERVICE ECS_TASK_FAMILY ROLE_ARN; do
+            test -n "${!value}" || { echo "Missing configuration: $value"; exit 1; }
+          done
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: gateway-${{ github.run_id }}
+          role-duration-seconds: 3600
+      - name: Build, push, and resolve digest
+        id: image
+        run: |
+          set -euo pipefail
+          ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+          REGISTRY="$ACCOUNT.dkr.ecr.$AWS_REGION.amazonaws.com"
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
+          docker build --platform linux/amd64 -t "$REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" .
+          docker push "$REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+          DIGEST=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids imageTag="$IMAGE_TAG" --query 'imageDetails[0].imageDigest' --output text)
+          [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          echo "uri=$REGISTRY/$ECR_REPOSITORY@$DIGEST" >> "$GITHUB_OUTPUT"
+      - name: Register and deploy immutable revision
+        id: deploy
+        env:
+          IMAGE_URI: ${{ steps.image.outputs.uri }}
+        run: |
+          set -euo pipefail
+          OLD=$(aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" --query 'services[0].taskDefinition' --output text)
+          [[ "$OLD" == arn:aws:ecs:* ]]
+          echo "previous=$OLD" >> "$GITHUB_OUTPUT"
+          aws ecs describe-task-definition --task-definition "$ECS_TASK_FAMILY" --query taskDefinition > current.json
+          python scripts/render_task.py current.json "$IMAGE_URI" "$ECS_TASK_FAMILY" rendered.json
+          NEW=$(aws ecs register-task-definition --cli-input-json file://rendered.json --query 'taskDefinition.taskDefinitionArn' --output text)
+          echo "revision=$NEW" >> "$GITHUB_OUTPUT"
+          aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" --task-definition "$NEW" > /dev/null
+          aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE"
+          # Stability alone can mean ECS rolled back. Verify the deployed revision explicitly.
+          aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" > service.json
+          python - "$NEW" <<'PY'
+          import json, sys
+          service = json.load(open('service.json'))['services'][0]
+          assert service['taskDefinition'] == sys.argv[1], 'ECS rolled back or deployed a different revision'
+          assert service['runningCount'] >= 1 and service['pendingCount'] == 0
+          assert len(service['deployments']) == 1
+          PY
+          printf 'Deployed `%s`\n\nPrevious revision: `%s`\n' "$NEW" "$OLD" >> "$GITHUB_STEP_SUMMARY"
+      - name: Roll back unsuccessful rollout
+        if: failure() && steps.deploy.outputs.previous != '' && steps.deploy.outputs.revision != ''
+        env:
+          PREVIOUS: ${{ steps.deploy.outputs.previous }}
+        run: |
+          aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" --task-definition "$PREVIOUS" > /dev/null
+          aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE"

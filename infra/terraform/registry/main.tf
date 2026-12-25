@@ -21,3 +21,4 @@ resource "aws_ecr_repository" "app" {
   encryption_configuration { encryption_type = "AES256" }
 }
 output "repository_url" { value = aws_ecr_repository.app.repository_url }
+output "repository_arn" { value = aws_ecr_repository.app.arn }

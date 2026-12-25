@@ -81,7 +81,7 @@ Review all creates and IAM policies before applying. Terraform waits for a stabl
 
 ## Updates and troubleshooting
 
-Build/push a new immutable image, replace `image_uri` with its digest, and plan/apply again. Secret rotation requires new tasks; ECS does not refresh injected values in running containers:
+After enabling [CI/CD](cicd.md), release images through GitHub Actions. Terraform registers template/configuration changes but ignores the service task revision to avoid reverting releases. Apply infrastructure/configuration changes first, then run the release workflow to roll out the latest template. Before CI/CD is configured, manual updates require explicitly updating the ECS service to the newly registered task revision; changing `image_uri` in Terraform alone does not roll out an existing service. Secret rotation requires new tasks; ECS does not refresh injected values in running containers:
 
 ```bash
 aws ecs update-service --cluster ai-gateway-demo --service ai-gateway-demo --force-new-deployment

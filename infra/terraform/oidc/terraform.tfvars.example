@@ -1,0 +1,7 @@
+region = "us-east-1"
+repository = "raghavpamnani/multi-llm-ai-gateway-aws"
+oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
+ecr_repository_arn = "arn:aws:ecr:us-east-1:123456789012:repository/ai-gateway-demo"
+ecs_service_arn = "arn:aws:ecs:us-east-1:123456789012:service/ai-gateway-demo/ai-gateway-demo"
+task_role_arn = "arn:aws:iam::123456789012:role/REPLACE_TASK_ROLE"
+execution_role_arn = "arn:aws:iam::123456789012:role/REPLACE_EXECUTION_ROLE"

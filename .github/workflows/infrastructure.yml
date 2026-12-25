@@ -1,5 +1,8 @@
 name: Container and Terraform checks
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -31,3 +34,5 @@ jobs:
       - run: terraform -chdir=infra/terraform validate
       - run: terraform -chdir=infra/terraform/registry init -backend=false
       - run: terraform -chdir=infra/terraform/registry validate
+      - run: terraform -chdir=infra/terraform/oidc init -backend=false
+      - run: terraform -chdir=infra/terraform/oidc validate
