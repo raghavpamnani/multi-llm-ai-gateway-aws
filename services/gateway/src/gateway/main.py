@@ -1,4 +1,4 @@
-"""Local demo API. No credentials, network calls, or real inference."""
+"""Unified text gateway with opt-in live providers."""
 from typing import Literal, Protocol
 from uuid import uuid4
 
@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 class Message(BaseModel):
     model_config = ConfigDict(extra="forbid")
     role: Literal["system", "user", "assistant"]
-    content: str = Field(min_length=1, max_length=16000)
+    content: str = Field(min_length=1, max_length=100000)
 
 
 class ChatRequest(BaseModel):
@@ -22,6 +22,8 @@ class ChatRequest(BaseModel):
     def validate_messages(self):
         if not any(m.role == "user" and m.content.strip() for m in self.messages):
             raise ValueError("At least one nonblank user message is required")
+        if any(len(m.content) > 16000 for m in self.messages):
+            raise ValueError("Individual messages exceed 16000 characters")
         if sum(len(m.content) for m in self.messages) > 32000:
             raise ValueError("Total message content exceeds 32000 characters")
         return self
@@ -37,7 +39,7 @@ class Usage(BaseModel):
     input_tokens: int
     output_tokens: int
     total_tokens: int
-    measurement: Literal["mock_whitespace_units"] = "mock_whitespace_units"
+    measurement: Literal["mock_whitespace_units", "provider_tokens"] = "mock_whitespace_units"
 
 
 class ChatResponse(BaseModel):
@@ -47,7 +49,7 @@ class ChatResponse(BaseModel):
     message: Message
     finish_reason: Literal["stop", "length"]
     usage: Usage
-    estimated_cost_usd: float = 0.0
+    estimated_cost_usd: float | None = 0.0
 
 
 class Provider(Protocol):
@@ -75,9 +77,10 @@ class MockProvider:
 
 
 def create_app(provider: Provider | None = None) -> FastAPI:
-    adapter = provider if provider is not None else MockProvider()
+    from .providers import configured_registry
+    adapter = provider if provider is not None else configured_registry()
     app = FastAPI(title="Multi-LLM AI Gateway", version="0.1.0",
-                  description="Mock-only portfolio demo. Usage counts whitespace units, not model tokens.")
+                  description="Unified text API. Live providers require explicit server configuration.")
 
     @app.get("/health/live")
     def live() -> dict[str, str]:
@@ -85,7 +88,7 @@ def create_app(provider: Provider | None = None) -> FastAPI:
 
     @app.get("/health/ready")
     def ready() -> dict[str, str]:
-        return {"status": "ready", "provider": "mock"}
+        return {"status": "ready", "check": "configuration only; does not probe providers"}
 
     @app.get("/v1/models", response_model=list[ModelInfo])
     def models():

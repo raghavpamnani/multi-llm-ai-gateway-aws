@@ -38,3 +38,14 @@ test('failed chat preserves draft and allows retry', async () => {
   await waitFor(() => expect(screen.getByRole('button', { name: 'Send message ↑' })).toBeEnabled());
   expect(screen.getByLabelText('Your message')).toHaveValue('retry me');
 });
+test('live provider is labeled and unknown pricing is not shown as free', async () => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(JSON.stringify([{id:'openai/example',provider:'openai',description:'Paid inference'}])))
+    .mockResolvedValueOnce(new Response(JSON.stringify({request_id:'live-id',model:'openai/example',provider:'openai',message:{role:'assistant',content:'Actual reply'},finish_reason:'stop',estimated_cost_usd:null,usage:{input_tokens:5,output_tokens:2,total_tokens:7,measurement:'provider_tokens'}})));
+  render(<App />);
+  await screen.findByRole('option', {name:'openai/example'});
+  expect(screen.getByText('LIVE PROVIDER')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Your message'), {target:{value:'hello'}});
+  fireEvent.click(screen.getByRole('button', {name:'Send message ↑'}));
+  await screen.findByText('Actual reply');
+  expect(screen.getByText('Not estimated')).toBeInTheDocument();
+});

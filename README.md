@@ -1,6 +1,6 @@
 # Multi-LLM AI Gateway on AWS
 
-A production-oriented portfolio platform for accessing multiple language models through one API. This repository includes a React + TypeScript chat interface, a runnable mock-backed FastAPI gateway, tests, and an architecture plan. Live provider integrations and AWS deployment are planned.
+A production-oriented portfolio platform for accessing multiple language models through one API. This repository includes a React + TypeScript chat interface, a runnable mock-backed FastAPI gateway, tests, and an architecture plan. OpenAI and Bedrock text adapters are implemented and opt-in; AWS deployment is planned.
 
 ## Planned capabilities
 
@@ -43,7 +43,7 @@ python -m pip install -e './services/gateway[dev]'
 python -m uvicorn gateway.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Open [interactive API docs](http://127.0.0.1:8000/docs). No AWS account, API keys, or `.env` file is needed. This milestone always uses the mock provider; environment settings do not enable live inference.
+Open [interactive API docs](http://127.0.0.1:8000/docs). No AWS account, API keys, or `.env` file is needed. The default is mock-only. Enable paid providers with the [live provider setup guide](docs/live-providers.md).
 
 ```bash
 curl http://127.0.0.1:8000/v1/models
@@ -76,7 +76,7 @@ Open the local URL printed by Vite (normally `http://127.0.0.1:5173`). The devel
 
 The playground discovers available models, sends conversation history, shows the latest usage and latency, and lets you adjust the maximum output or start a new chat. Failed requests preserve your draft. Chat history stays in browser memory and resets on refresh.
 
-**Available model:** `mock-echo` only. This is a deterministic echo adapter, not an actual language model. OpenAI, Anthropic, Meta, and Amazon model integrations are roadmap items and are not connected. No provider API keys are needed.
+**Default model:** `mock-echo` (no real inference). The OpenAI Responses and Bedrock Converse adapters are implemented. See [live provider setup](docs/live-providers.md) to configure API keys, IAM access, regions, and model IDs. No live models are enabled until you configure them.
 
 Frontend checks:
 
